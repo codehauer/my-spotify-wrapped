@@ -14,8 +14,8 @@ from textual.widgets import Footer, Label, Select, Static, TabbedContent, TabPan
 from ..formatting import format_duration, format_number, plural
 from ..statistics import Report, WrappedStatistics
 from .widgets import (
-    ColumnChart, GenreHourChart, GenrePie, Heatmap, HighlightCard, HorizontalBars, MoodHeatmap, RankingTable,
-    Section, StatCard, TopDaysTable, TrinityRadar,
+    ColumnChart, Equalizer, GenreHourChart, GenrePie, Heatmap, HighlightCard, HorizontalBars, MoodHeatmap,
+    RainbowTitle, RankingTable, Section, StatCard, TopDaysTable, TrinityRadar, animations_enabled,
 )
 
 THEMES = [
@@ -24,12 +24,14 @@ THEMES = [
         primary="#1ED760", secondary="#B49BFC", accent="#F573A0",
         warning="#FFC864", error="#F15E6C", success="#1ED760",
         foreground="#EDEDED", background="#121212", surface="#1C1C1C", panel="#262626",
+        variables={"wrapped-cyan": "#4CC9F0", "wrapped-orange": "#FF8A4C", "wrapped-blue": "#5B9BFF"},
     ),
     Theme(
         name="wrapped-light", dark=False,
         primary="#0E8A3E", secondary="#6B45D9", accent="#C2185B",
         warning="#B26A00", error="#C62828", success="#0E8A3E",
         foreground="#191414", background="#F7F7F5", surface="#FFFFFF", panel="#ECECE8",
+        variables={"wrapped-cyan": "#0A7EA4", "wrapped-orange": "#D35400", "wrapped-blue": "#2A78D6"},
     ),
 ]
 
@@ -39,17 +41,44 @@ def _date(iso: str) -> str:
 
 
 class ViewPane(TabPane):
-    """A tab whose content is rebuilt whenever the selected year changes."""
+    """A tab whose content is rebuilt whenever the selected year changes.
+
+    Every tab has its own accent color (a theme variable); charts inside use it.
+    """
 
     stats: reactive[WrappedStatistics | None] = reactive(None, recompose=True)
+    accent_variable = "primary"
 
     def __init__(self, title: str, id: str) -> None:
-        super().__init__(title, id=id)
+        super().__init__(title, id=id, classes=f"tone-{self.accent_variable}")
 
     def compose(self) -> ComposeResult:
         if self.stats is not None:
             with VerticalScroll():
                 yield from self.build(self.stats)
+
+    def watch_stats(self) -> None:
+        self.call_after_refresh(self.fade_in)
+
+    def replay(self) -> None:
+        """Play the entrance animations again (when the tab is shown)."""
+        for widget in self.query("ThemedWidget, RankingTable, StatCard"):
+            replay = getattr(widget, "replay", None)
+            if callable(replay):
+                replay()
+        self.fade_in()
+
+    def fade_in(self) -> None:
+        """Fade the panels in one after another."""
+        if not animations_enabled(self):
+            return
+        scroll = self.query(VerticalScroll)
+        if not scroll:
+            return
+        panels = list(scroll.first().children)
+        for index, panel in enumerate(panels):
+            panel.styles.opacity = 0.0
+            panel.styles.animate("opacity", 1.0, duration=0.45, delay=0.07 * index, easing="out_cubic")
 
     def build(self, s: WrappedStatistics) -> ComposeResult:
         raise NotImplementedError
@@ -59,24 +88,29 @@ class OverviewPane(ViewPane):
     def build(self, s: WrappedStatistics) -> ComposeResult:
         o = s.overview
         with Grid(classes="stat-grid"):
-            yield StatCard("Streams", format_number(o.total_streams),
-                           f"{o.average_stream_minutes:.1f} min per stream")
-            yield StatCard("Listening time", format_duration(o.total_minutes),
-                           f"{format_number(o.total_minutes)} minutes")
-            yield StatCard("Artists", format_number(o.unique_artists),
-                           f"{o.streams_per_artist:.1f} streams each")
-            yield StatCard("Tracks", format_number(o.unique_tracks),
-                           f"{o.streams_per_track:.1f} streams each")
-            yield StatCard("Active days", f"{o.active_days} / {o.days_in_period}",
-                           f"{o.active_day_share}% of the period")
-            yield StatCard("Longest streak", plural(o.longest_streak, "day"),
-                           f"{format_duration(o.average_minutes_per_active_day)} per active day")
+            cards = [
+                StatCard("Streams", o.total_streams, f"{o.average_stream_minutes:.1f} min per stream"),
+                StatCard("Listening time", o.total_minutes, f"{format_number(o.total_minutes)} minutes",
+                         format=lambda n: format_duration(round(n))),
+                StatCard("Artists", o.unique_artists, f"{o.streams_per_artist:.1f} streams each"),
+                StatCard("Tracks", o.unique_tracks, f"{o.streams_per_track:.1f} streams each"),
+                StatCard("Active days", o.active_days, f"{o.active_day_share}% of the period",
+                         format=lambda n: f"{round(n)} / {o.days_in_period}"),
+                StatCard("Longest streak", o.longest_streak,
+                         f"{format_duration(o.average_minutes_per_active_day)} per active day",
+                         format=lambda n: plural(round(n), "day")),
+            ]
+            for index, card in enumerate(cards):
+                card.add_class(f"c{index % 6}")
+                yield card
         with Grid(classes="highlight-grid"):
-            for highlight in s.highlights:
-                yield HighlightCard(highlight)
+            for index, highlight in enumerate(s.highlights):
+                yield HighlightCard(highlight, classes=f"c{index % 6}")
 
 
 class ArtistsPane(ViewPane):
+    accent_variable = "accent"
+
     def build(self, s: WrappedStatistics) -> ComposeResult:
         with Horizontal(classes="columns"):
             yield Section(f"Top {len(s.top_artists)} artists · by streams", RankingTable(s.top_artists))
@@ -87,6 +121,8 @@ class ArtistsPane(ViewPane):
 
 
 class TracksPane(ViewPane):
+    accent_variable = "secondary"
+
     def build(self, s: WrappedStatistics) -> ComposeResult:
         yield Section(f"Top {len(s.top_tracks)} tracks · by streams", RankingTable(s.top_tracks))
         yield Section(f"Top {len(s.top_tracks_by_time)} tracks · by listening time",
@@ -96,6 +132,8 @@ class TracksPane(ViewPane):
 
 
 class TimelinePane(ViewPane):
+    accent_variable = "wrapped-cyan"
+
     def build(self, s: WrappedStatistics) -> ComposeResult:
         busiest = max(s.weekly, key=lambda b: b.streams)
         yield Section(
@@ -110,6 +148,8 @@ class TimelinePane(ViewPane):
 
 
 class HabitsPane(ViewPane):
+    accent_variable = "wrapped-orange"
+
     def build(self, s: WrappedStatistics) -> ComposeResult:
         o = s.overview
         yield Section("When do you listen?", ColumnChart(s.hours, label_every=3), id="hours",
@@ -120,6 +160,8 @@ class HabitsPane(ViewPane):
 
 
 class TastePane(ViewPane):
+    accent_variable = "wrapped-blue"
+
     def build(self, s: WrappedStatistics) -> ComposeResult:
         t = s.taste
         if t is None:
@@ -178,7 +220,8 @@ class WrappedApp(App[None]):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="topbar"):
-            yield Label("♫ [b]My Spotify Wrapped[/b]", id="brand")
+            yield Equalizer(id="equalizer")
+            yield RainbowTitle("My Spotify Wrapped", id="brand")
             yield Label("", id="period")
             yield Select(
                 [(self.report.views[k].label, k) for k in self.view_keys],
@@ -205,6 +248,11 @@ class WrappedApp(App[None]):
             f"{_date(stats.period_start)} – {_date(stats.period_end)} · times in {self.report.timezone}")
         self.query_one("#view-select", Select).value = key
         self.sub_title = stats.label
+
+    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        pane = event.tabbed_content.get_pane(event.tab)
+        if isinstance(pane, ViewPane) and pane.is_mounted:
+            pane.replay()
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "view-select" and isinstance(event.value, str):

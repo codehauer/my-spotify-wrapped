@@ -40,10 +40,12 @@ Want to look around first? Replace `--data …` with `--demo` to use a generated
 
 | Command | What it does |
 | --- | --- |
-| `spotify-wrapped tui` | Interactive terminal UI. Keys: `1`–`6` switch tabs, `[` / `]` switch the year, `t` toggles light/dark, `q` quits. |
+| `spotify-wrapped tui` | Interactive terminal UI. Keys: `1`–`6` switch tabs (replaying their animations), `[` / `]` switch the year, `t` toggles light/dark, `q` quits. |
 | `spotify-wrapped tui --serve` | The same terminal UI, served in your browser (via textual-serve) on port 8000. |
 | `spotify-wrapped web` | Writes `spotify_wrapped.html`: one self-contained file that works offline and can be shared. `-o` sets the file or folder. |
 | `spotify-wrapped json` | Prints (or with `-o` writes) the raw statistics as JSON. |
+
+Both interfaces are animated: charts grow in, numbers count up and every section has its own color. To turn the motion off, set `TEXTUAL_ANIMATIONS=none` for the terminal UI; the web page follows your system's "reduce motion" setting.
 
 Options for all commands: `--year 2024` opens a specific year, `--top 20` changes the length of the rankings, and `--timezone Europe/Berlin` sets the timezone used for hours and days (by default, the timezone of your computer).
 

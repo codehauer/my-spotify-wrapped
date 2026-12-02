@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { barY, cell, defineChart } from '@tanstack/charts'
 import { angleGrid, pie, polar, radialArc, radialArea, radialDot, radialGrid, radialLine } from '@tanstack/charts/polar'
-import { Chart } from '@tanstack/charts/react'
+import { AnimatedChart as Chart } from './motion'
 import { scaleBand } from '@tanstack/charts/scales/band'
 import { scaleLinear } from '@tanstack/charts/scales/linear'
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal'

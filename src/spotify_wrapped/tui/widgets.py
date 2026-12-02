@@ -9,6 +9,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.color import Color
 from textual.containers import Vertical
+from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import DataTable, Label, Static
 
@@ -31,17 +32,55 @@ def horizontal_bar(value: float, maximum: float, width: int) -> str:
     return "█" * full + (_HORIZONTAL_BLOCKS[rest] if rest else "")
 
 
+GROW_SECONDS = 1.1
+
+
+def animations_enabled(widget: Widget) -> bool:
+    """False when the user turned animations off (``TEXTUAL_ANIMATIONS=none``)."""
+    return widget.app.animation_level != "none"
+
+
+def pane_accent(widget: Widget) -> str:
+    """The theme variable of the accent color of the tab the widget is in."""
+    for node in widget.ancestors_with_self:
+        accent = getattr(node, "accent_variable", None)
+        if isinstance(accent, str):
+            return accent
+    return "primary"
+
+
+def staggered(progress: float, index: int, count: int, spread: float = 0.45) -> float:
+    """Progress of item ``index`` of ``count`` in a left-to-right wave (0…1 each)."""
+    start = spread * index / max(count - 1, 1)
+    return min(max((progress * (1 + spread) - start), 0.0), 1.0)
+
+
 class ThemedWidget(Widget):
-    """A widget whose rendering depends on theme colors and must refresh on theme changes."""
+    """A chart whose rendering depends on theme colors and that grows in when it appears.
+
+    ``progress`` runs from 0 to 1 after mounting (and on :meth:`replay`); ``render``
+    implementations scale what they draw with it.
+    """
+
+    progress: reactive[float] = reactive(1.0)
 
     def on_mount(self) -> None:
         self.watch(self.app, "theme", self._on_theme_change, init=False)
+        self.replay()
+
+    def replay(self) -> None:
+        if animations_enabled(self):
+            self.progress = 0.0
+            self.animate("progress", 1.0, duration=GROW_SECONDS, easing="out_cubic")
 
     def _on_theme_change(self) -> None:
         self.refresh()
 
     def color(self, name: str = "primary") -> Color:
         return Color.parse(self.app.theme_variables[name])
+
+    def accent(self) -> Color:
+        return self.color(pane_accent(self))
 
 
 class Section(Vertical):
@@ -54,17 +93,31 @@ class Section(Vertical):
 
 
 class StatCard(Vertical):
-    """A KPI tile: label, big value and an optional caption."""
+    """A KPI tile: label, big value (counting up when shown) and an optional caption."""
 
-    def __init__(self, label: str, value: str, caption: str = "", **kwargs) -> None:
+    shown: reactive[float] = reactive(0.0, init=False)
+
+    def __init__(self, label: str, value: float, caption: str = "",
+                 format: Callable[[float], str] = lambda n: format_number(round(n)), **kwargs) -> None:
         super().__init__(**kwargs)
-        self._label, self._value, self._caption = label, value, caption
+        self._label, self._value, self._caption, self._format = label, value, caption, format
 
     def compose(self) -> ComposeResult:
         yield Label(self._label, classes="stat-label")
-        yield Label(self._value, classes="stat-value")
+        yield Label(self._format(self._value), classes="stat-value")
         if self._caption:
             yield Label(self._caption, classes="stat-caption")
+
+    def on_mount(self) -> None:
+        self.replay()
+
+    def replay(self) -> None:
+        if animations_enabled(self):
+            self.shown = 0.0
+            self.animate("shown", float(self._value), duration=1.3, easing="out_quart")
+
+    def watch_shown(self, value: float) -> None:
+        self.query_one(".stat-value", Label).update(self._format(value))
 
 
 class HighlightCard(Vertical):
@@ -111,12 +164,25 @@ class RankingTable(FocusCursorTable):
         self.add_column("Streams", key="streams")
         self.add_column("Time", key="time")
         self.add_column("", key="bar", width=self.BAR_WIDTH)
+        self._has_artist = has_artist
         self._fill_rows(has_artist)
         self.watch(self.app, "theme", lambda _: self._fill_rows(has_artist), init=False)
+        self.replay()
+
+    progress: reactive[float] = reactive(1.0, init=False)
+
+    def replay(self) -> None:
+        if animations_enabled(self):
+            self.progress = 0.0
+            self.animate("progress", 1.0, duration=GROW_SECONDS, easing="out_cubic")
+
+    def watch_progress(self) -> None:
+        if self.is_mounted:
+            self._fill_rows(self._has_artist)
 
     def _fill_rows(self, has_artist: bool) -> None:
         self.clear()
-        primary = self.app.theme_variables["primary"]
+        primary = self.app.theme_variables[pane_accent(self)]
         values = [i.streams if self.metric == "streams" else i.minutes for i in self.items]
         maximum = max(values, default=0)
         for item, value in zip(self.items, values):
@@ -126,7 +192,8 @@ class RankingTable(FocusCursorTable):
             row += [
                 Text(format_number(item.streams), justify="right"),
                 Text(format_duration(item.minutes), justify="right"),
-                Text(horizontal_bar(value, maximum, self.BAR_WIDTH), style=primary),
+                Text(horizontal_bar(value * staggered(self.progress, item.rank - 1, len(self.items)), maximum,
+                                    self.BAR_WIDTH), style=primary),
             ]
             self.add_row(*row, key=f"{item.rank}")
 
@@ -168,13 +235,13 @@ class HorizontalBars(ThemedWidget):
         value_width = max((len(format_number(b.streams)) for b in self.buckets), default=0)
         bar_width = max(self.size.width - label_width - value_width - 4, 1)
         maximum = max((b.streams for b in self.buckets), default=0)
-        primary = self.color("primary")
+        primary = self.accent()
         muted = self.color("background").blend(primary, 0.55)
         text = Text()
-        for b in self.buckets:
+        for i, b in enumerate(self.buckets):
             is_max = self.highlight_max and b.streams == maximum
             text.append(f"{b.label:<{label_width}} ", style="bold" if is_max else "")
-            bar = horizontal_bar(b.streams, maximum, bar_width)
+            bar = horizontal_bar(b.streams * staggered(self.progress, i, len(self.buckets)), maximum, bar_width)
             text.append(f"{bar:<{bar_width}}", style=(primary if is_max else muted).rich_color.name)
             text.append(f" {format_number(b.streams):>{value_width}}\n", style="dim")
         text.rstrip()
@@ -203,9 +270,10 @@ class ColumnChart(ThemedWidget):
         # Columns are stretched proportionally so the chart always fills the full width.
         starts = [i * width // count for i in range(count + 1)]
         maximum = max(b.streams for b in self.buckets) or 1
-        heights = [round(b.streams / maximum * chart_height * 8) for b in self.buckets]
-        peak = max(range(count), key=lambda i: heights[i])
-        primary = self.color("primary")
+        full = [b.streams / maximum * chart_height * 8 for b in self.buckets]
+        peak = max(range(count), key=lambda i: full[i])
+        heights = [round(h * staggered(self.progress, i, count)) for i, h in enumerate(full)]
+        primary = self.accent()
         faded = self.color("background").blend(primary, 0.55)
 
         text = Text()
@@ -241,14 +309,14 @@ class Heatmap(ThemedWidget):
         maximum = max((c.streams for c in self.cells), default=0) or 1
         grid = {(c.weekday, c.hour): c.streams for c in self.cells}
         base = self.color("surface")
-        hot = self.color("primary")
+        hot = self.accent()
         text = Text()
         header = "".join(f"{h:<{cell_width * 3}}" for h in range(0, 24, 3))
         text.append("     " + header[: cell_width * 24] + "\n", style="dim")
         for day in range(7):
             text.append(f"{WEEKDAY_SHORT[day]}  ", style="dim")
             for hour in range(24):
-                value = grid.get((day, hour), 0)
+                value = grid.get((day, hour), 0) * staggered(self.progress, hour, 24, spread=0.8)
                 shade = base.blend(hot, 0.12 + 0.88 * (value / maximum) ** 0.8) if value else base
                 text.append(" " * cell_width, style=f"on {shade.rich_color.name}")
             text.append("\n")
@@ -326,6 +394,8 @@ class GenrePie(ThemedWidget):
             if dx * dx + dy * dy > radius * radius:
                 return None
             fraction = (math.atan2(dx, -dy) / (2 * math.pi)) % 1.0  # clockwise from 12 o'clock
+            if fraction > self.progress:  # sweeps in clockwise
+                return None
             return next((c for end, c in bounds if fraction <= end), bounds[-1][1])
 
         pie = _pixels(diameter, rows, pixel, background).split()
@@ -364,7 +434,7 @@ class TrinityRadar(ThemedWidget):
         radius = min(rows * 2 * 0.62, width / 2 - 1)
         cx, cy = width / 2, rows * 2 * 0.6
         angles = [-math.pi / 2, math.pi / 6, 5 * math.pi / 6]
-        values = [getattr(t, a) / 100 for a in self.AXES]
+        values = [getattr(t, a) / 100 * self.progress for a in self.AXES]
 
         def corners(scale: Sequence[float]) -> list[tuple[float, float]]:
             return [(cx + radius * s * math.cos(a), cy + radius * s * math.sin(a)) for s, a in zip(scale, angles)]
@@ -385,7 +455,7 @@ class TrinityRadar(ThemedWidget):
 
         outer, middle, shape = corners([1, 1, 1]), corners([0.5, 0.5, 0.5]), corners(values)
         spokes = [[(cx, cy), p, p] for p in outer]
-        primary = self.color("primary")
+        primary = self.accent()
         background = self.color("surface")
         fill = background.blend(primary, 0.45)
         grid = background.blend(self.color("foreground"), 0.25)
@@ -427,7 +497,7 @@ class MoodHeatmap(ThemedWidget):
         if happiness is None:
             return self.color("surface")
         mode = "dark" if self.app.current_theme.dark else "light"
-        delta = max(-1.0, min(1.0, (happiness - self.average) / spread))
+        delta = max(-1.0, min(1.0, (happiness - self.average) / spread)) * self.progress
         pole = Color.parse(HAPPY_COLOR[mode] if delta > 0 else SAD_COLOR[mode])
         return neutral.blend(pole, abs(delta) ** 0.8)
 
@@ -490,7 +560,9 @@ class GenreHourChart(ThemedWidget):
             for hour in range(24):
                 span = starts[hour + 1] - starts[hour]
                 bar = span - 1 if span > 1 else span
-                part = columns[hour][row * 8: row * 8 + 8]
+                limit = round(chart_height * 8 * staggered(self.progress, hour, 24))
+                column = columns[hour][:limit] + [None] * (chart_height * 8 - limit)
+                part = column[row * 8: row * 8 + 8]
                 lower, upper = part[0], part[-1]
                 if lower is None:
                     text.append(" " * bar)
@@ -521,3 +593,68 @@ class GenreHourChart(ThemedWidget):
         lines.append(line)
         text.append_text(Text("\n").join(lines[:legend_lines]))
         return text
+
+
+
+# --------------------------------------------------------------------------- #
+# Top bar decoration
+# --------------------------------------------------------------------------- #
+
+RAINBOW = ["#1ED760", "#4CC9F0", "#5B9BFF", "#B49BFC", "#F573A0", "#FF8A4C", "#FFC864"]
+RAINBOW_LIGHT = ["#0E8A3E", "#0A7EA4", "#2A78D6", "#6B45D9", "#C2185B", "#D35400", "#B26A00"]
+
+
+def rainbow(widget: Widget) -> list[str]:
+    return RAINBOW if widget.app.current_theme.dark else RAINBOW_LIGHT
+
+
+class Equalizer(Static):
+    """A small bouncing equalizer (static when animations are off)."""
+
+    BARS = 6
+    DEFAULT_CSS = "Equalizer { width: 8; height: 1; }"
+
+    def on_mount(self) -> None:
+        self._tick = 0
+        self._draw()
+        if animations_enabled(self):
+            self.set_interval(0.14, self._draw)
+
+    def _draw(self) -> None:
+        self._tick += 1
+        text = Text()
+        for i in range(self.BARS):
+            level = 1 + int(7 * abs(math.sin(self._tick * (0.35 + 0.13 * i) + i)))
+            colors = rainbow(self)
+            text.append(_VERTICAL_BLOCKS[level], style=colors[(i + self._tick // 6) % len(colors)])
+        self.update(text)
+
+
+class RainbowTitle(Static):
+    """The app title in a slowly moving rainbow gradient."""
+
+    DEFAULT_CSS = "RainbowTitle { width: auto; height: 1; text-style: bold; }"
+
+    def __init__(self, title: str, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.title_text = title
+        self._phase = 0.0
+
+    def on_mount(self) -> None:
+        self._draw()
+        if animations_enabled(self):
+            self.set_interval(0.1, self._step)
+
+    def _step(self) -> None:
+        self._phase += 0.06
+        self._draw()
+
+    def _draw(self) -> None:
+        colors = [Color.parse(c) for c in rainbow(self)]
+        text = Text()
+        n = len(self.title_text)
+        for i, char in enumerate(self.title_text):
+            position = (i / max(n, 1) * 1.5 + self._phase) % len(colors)
+            a, b = colors[int(position) % len(colors)], colors[(int(position) + 1) % len(colors)]
+            text.append(char, style=f"bold {a.blend(b, position % 1).hex}")
+        self.update(text)

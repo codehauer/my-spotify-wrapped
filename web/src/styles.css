@@ -55,15 +55,6 @@ html {
   }
 }
 
-.brand-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--wrapped-accent);
-  color: #fff;
-}
 
 .highlight-icon {
   font-size: 28px;
@@ -72,7 +63,9 @@ html {
 }
 
 .ranking-bar .astryx-progress-bar-fill {
-  background: var(--wrapped-accent);
+  background: linear-gradient(90deg, var(--wrapped-accent), var(--tone-2, var(--wrapped-accent)));
+  transform-origin: left center;
+  animation: grow-x 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* TanStack Charts inherit currentColor for axes, labels and grid lines. */
@@ -124,4 +117,222 @@ html {
   .donut-layout {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   Color tones: every section has its own accent. Charts read --wrapped-accent,
+   so they follow the section they are in. Accents are validated for >= 3:1
+   contrast on the light and dark card surfaces.
+   ========================================================================== */
+.tone {
+  --wrapped-accent-soft: color-mix(in oklab, var(--wrapped-accent) 45%, var(--color-background-card));
+  --wrapped-accent-wash: color-mix(in oklab, var(--wrapped-accent) 14%, transparent);
+}
+.tone-green  { --wrapped-accent: light-dark(#1a9e4b, #1aae52); --tone-2: light-dark(#1baf7a, #2fc6a0); }
+.tone-pink   { --wrapped-accent: light-dark(#d1427c, #e0608f); --tone-2: light-dark(#eb6834, #f08a5d); }
+.tone-violet { --wrapped-accent: light-dark(#6250d6, #9085e9); --tone-2: light-dark(#d1427c, #e0608f); }
+.tone-orange { --wrapped-accent: light-dark(#e0612b, #e06a35); --tone-2: light-dark(#eda100, #f2b632); }
+.tone-blue   { --wrapped-accent: light-dark(#2a78d6, #3987e5); --tone-2: light-dark(#6250d6, #9085e9); }
+.tone-green, .tone-pink, .tone-violet, .tone-orange, .tone-blue {
+  --wrapped-accent-soft: color-mix(in oklab, var(--wrapped-accent) 45%, var(--color-background-card));
+  --wrapped-accent-wash: color-mix(in oklab, var(--wrapped-accent) 14%, transparent);
+}
+
+/* ---------- brand: animated equalizer ---------- */
+.brand-mark {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 30px;
+  height: 30px;
+  padding: 7px 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1ed760, #2a78d6 45%, #e0608f);
+}
+.eq-bar {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transform-origin: bottom;
+  animation: eq 1s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.27s);
+}
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 48px 40px 32px;
+  background: light-dark(#ffffffb3, #16161699);
+  border: 1px solid light-dark(rgba(11, 11, 11, 0.06), rgba(255, 255, 255, 0.08));
+}
+.hero-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: blur(60px) saturate(1.3);
+  opacity: 0.4;
+}
+.blob {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.blob-1 { background: #1ed760; top: -30%; left: -10%; }
+.blob-2 { background: #e0608f; top: -20%; right: -8%; animation-delay: -6s; animation-duration: 22s; }
+.blob-3 { background: #6250d6; bottom: -45%; left: 25%; animation-delay: -12s; animation-duration: 20s; }
+.blob-4 { background: #f2b632; bottom: -40%; right: -15%; animation-delay: -3s; animation-duration: 24s; width: 32%; }
+.hero-title > * {
+  background: linear-gradient(100deg, light-dark(#0b6b30, #1ed760) 0%, light-dark(#184f95, #5598e7) 30%, light-dark(#4a3aa7, #a89ff0) 55%, light-dark(#a3245a, #e87ba4) 75%, light-dark(#a8420f, #f08a5d) 100%);
+  background-size: 220% 100%;
+  font-weight: 800 !important;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: shimmer 9s ease-in-out infinite alternate, rise 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.hero-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 44px;
+  margin-top: 12px;
+}
+.hero-eq span {
+  flex: 1;
+  max-width: 14px;
+  height: 100%;
+  border-radius: 4px 4px 1px 1px;
+  background: linear-gradient(180deg, #e0608f, #9085e9 55%, #1ed760);
+  transform-origin: bottom;
+  animation: eq 1.1s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.13s);
+  opacity: 0.85;
+}
+.hero-eq span:nth-child(3n) { animation-duration: 0.8s; }
+.hero-eq span:nth-child(4n + 1) { animation-duration: 1.4s; }
+@media (max-width: 560px) {
+  .hero { padding: 32px 20px 24px; border-radius: 20px; }
+}
+
+/* ---------- section headers ---------- */
+.section-bar {
+  display: block;
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+  background: linear-gradient(90deg, var(--wrapped-accent), var(--tone-2));
+}
+.section-title > * {
+  background: linear-gradient(90deg, var(--wrapped-accent), var(--tone-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  width: fit-content;
+}
+
+/* ---------- cards ---------- */
+.fill, .fill > * { height: 100%; }
+.chart-card, .stat-tile, .highlight-card {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease;
+}
+.chart-card:hover, .stat-tile:hover, .highlight-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px -18px color-mix(in oklab, var(--wrapped-accent) 70%, transparent);
+}
+.chart-card {
+  border-top: 3px solid var(--wrapped-accent) !important;
+}
+.stat-tile {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, color-mix(in oklab, var(--wrapped-accent) 16%, var(--color-background-card)) 0%, var(--color-background-card) 65%) !important;
+}
+.stat-tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--wrapped-accent), var(--tone-2));
+}
+.stat-value > * { color: var(--wrapped-accent) !important; }
+.highlight-card {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--wrapped-accent) 22%, var(--color-background-card)), color-mix(in oklab, var(--tone-2) 10%, var(--color-background-card))) !important;
+  border-left: 4px solid var(--wrapped-accent) !important;
+}
+.highlight-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  padding: 0;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--wrapped-accent) 22%, transparent);
+  animation: bob 3.2s ease-in-out infinite;
+}
+.highlight-card:hover .highlight-icon { animation: wiggle 600ms ease-in-out; }
+
+/* ---------- scroll reveal ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px) scale(0.985);
+  transition: opacity 700ms ease, transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- legends & swatches pop in ---------- */
+.legend li, .heat-swatch {
+  animation: pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.legend li:nth-child(2) { animation-delay: 60ms; }
+.legend li:nth-child(3) { animation-delay: 120ms; }
+.legend li:nth-child(4) { animation-delay: 180ms; }
+.legend li:nth-child(5) { animation-delay: 240ms; }
+.legend li:nth-child(6) { animation-delay: 300ms; }
+.legend li:nth-child(7) { animation-delay: 360ms; }
+.legend li:nth-child(8) { animation-delay: 420ms; }
+
+/* ---------- keyframes ---------- */
+@keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(12%, 18%) scale(1.15); }
+  100% { transform: translate(-10%, 6%) scale(0.9); }
+}
+@keyframes shimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-12deg) scale(1.1); }
+  75% { transform: rotate(10deg) scale(1.1); }
+}
+
+/* Everything above is decoration: honour the OS "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+  .eq-bar, .hero-eq span { transform: scaleY(0.7); }
 }

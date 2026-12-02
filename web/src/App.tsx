@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Card } from '@astryxdesign/core/Card'
 import { Divider } from '@astryxdesign/core/Divider'
@@ -12,8 +12,9 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
-import { AudioLines, Moon, Sun, SunMoon } from 'lucide-react'
+import { Moon, Sun, SunMoon } from 'lucide-react'
 import { ColumnChart, ListeningHeatmap, WeekdayChart, WeeklyChart, heatLegend } from './charts'
+import { CountUp, Reveal } from './motion'
 import { GenreDonut, GenreHoursChart, MoodHeatmap, TRINITY_AXES, TrinityRadar, genreColors, moodLegend } from './taste'
 import { formatDate, formatDuration, formatNumber, formatWeekdayDate, plural } from './format'
 import type { DayStat, RankedItem, Report, WrappedStatistics } from './types'
@@ -27,6 +28,23 @@ const SECTIONS = [
   { id: 'habits', label: 'Habits' },
   { id: 'taste', label: 'Taste' },
 ]
+
+/** Every section has its own accent color; charts inside pick it up via --wrapped-accent. */
+type Tone = 'green' | 'pink' | 'violet' | 'orange' | 'blue'
+const TONES: Tone[] = ['green', 'pink', 'violet', 'orange', 'blue']
+
+function Tone({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <section className={`tone tone-${tone}`}>{children}</section>
+}
+
+/** The brand mark: a small, bouncing equalizer. */
+function Equalizer() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => <span key={i} className="eq-bar" style={{ '--i': i } as CSSProperties} />)}
+    </span>
+  )
+}
 
 export function App({ report, mode, onModeChange }: {
   report: Report
@@ -44,7 +62,7 @@ export function App({ report, mode, onModeChange }: {
       header={
         <TopNav
           label="Report sections"
-          heading={<TopNavHeading logo={<span className="brand-mark"><Icon icon={AudioLines} size="sm" /></span>} heading="My Spotify Wrapped" />}
+          heading={<TopNavHeading logo={<Equalizer />} heading="My Spotify Wrapped" />}
           startContent={SECTIONS.map((s) => <TopNavItem key={s.id} label={s.label} href={`#${s.id}`} />)}
           endContent={
             <HStack gap={2} vAlign="center">
@@ -70,13 +88,14 @@ export function App({ report, mode, onModeChange }: {
       content={
         <LayoutContent padding={6}>
           <main className="page">
-            <VStack gap={10}>
+            {/* Keyed by the period, so switching years replays every animation. */}
+            <VStack gap={10} key={stats.key}>
               <Hero stats={stats} report={report} />
-              <Overview stats={stats} />
-              <Favourites stats={stats} />
-              <Timeline stats={stats} />
-              <Habits stats={stats} />
-              <Taste stats={stats} />
+              <Tone tone="green"><Overview stats={stats} /></Tone>
+              <Tone tone="pink"><Favourites stats={stats} /></Tone>
+              <Tone tone="violet"><Timeline stats={stats} /></Tone>
+              <Tone tone="orange"><Habits stats={stats} /></Tone>
+              <Tone tone="blue"><Taste stats={stats} /></Tone>
               <Footer report={report} />
             </VStack>
           </main>
@@ -92,22 +111,27 @@ export function App({ report, mode, onModeChange }: {
 
 function SectionHeader({ id, title, description }: { id: string; title: string; description?: string }) {
   return (
-    <VStack gap={1}>
-      <span id={id} className="anchor" />
-      <Heading level={2}>{title}</Heading>
-      {description && <Text type="supporting">{description}</Text>}
-    </VStack>
+    <Reveal>
+      <VStack gap={1}>
+        <span id={id} className="anchor" />
+        <span className="section-bar" aria-hidden="true" />
+        <div className="section-title"><Heading level={2}>{title}</Heading></div>
+        {description && <Text type="supporting">{description}</Text>}
+      </VStack>
+    </Reveal>
   )
 }
 
-function ChartCard({ title, subtitle, children, actions }: {
+function ChartCard({ title, subtitle, children, actions, delay = 0 }: {
   title: string
   subtitle?: string
   children: ReactNode
   actions?: ReactNode
+  delay?: number
 }) {
   return (
-    <Card>
+    <Reveal delay={delay} className="fill">
+    <Card className="chart-card">
       <VStack gap={4}>
         <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
           <VStack gap={0.5}>
@@ -119,6 +143,7 @@ function ChartCard({ title, subtitle, children, actions }: {
         {children}
       </VStack>
     </Card>
+    </Reveal>
   )
 }
 
@@ -129,6 +154,13 @@ function ChartCard({ title, subtitle, children, actions }: {
 function Hero({ stats, report }: { stats: WrappedStatistics; report: Report }) {
   const title = stats.year ? `Your ${stats.year} in music` : 'Your music, all time'
   return (
+    <div className="hero">
+      <div className="hero-glow" aria-hidden="true">
+        <span className="blob blob-1" />
+        <span className="blob blob-2" />
+        <span className="blob blob-3" />
+        <span className="blob blob-4" />
+      </div>
     <VStack gap={2}>
       <HStack gap={2} vAlign="center" wrap="wrap">
         <Badge variant="green" label={stats.label} />
@@ -136,26 +168,43 @@ function Hero({ stats, report }: { stats: WrappedStatistics; report: Report }) {
           {formatDate(stats.period_start)} – {formatDate(stats.period_end)} · times in {report.timezone}
         </Text>
       </HStack>
-      <Text type="display-2" as="div">{title}</Text>
+      <div className="hero-title"><Text type="display-2" as="div">{title}</Text></div>
       <Text type="large" color="secondary">
         {plural(stats.overview.total_streams, 'stream')}, {formatDuration(stats.overview.total_minutes)} of listening and{' '}
         {plural(stats.overview.unique_artists, 'artist')}. Here is what stood out.
       </Text>
+      <div className="hero-eq" aria-hidden="true">
+        {Array.from({ length: 28 }, (_, i) => <span key={i} style={{ '--i': i } as CSSProperties} />)}
+      </div>
     </VStack>
+    </div>
   )
 }
 
-function StatTile({ label, value, caption }: { label: string; value: string; caption: string }) {
+function StatTile({ label, value, format, suffix = '', caption, index }: {
+  label: string
+  value: number
+  format: (n: number) => string
+  suffix?: string
+  caption: string
+  index: number
+}) {
   return (
-    <Card>
-      <VStack gap={1}>
-        <Text type="label" color="secondary">{label}</Text>
-        <Text type="display-3" as="div" hasTabularNumbers>{value}</Text>
-        <Text type="supporting">{caption}</Text>
-      </VStack>
-    </Card>
+    <Reveal delay={index * 70} className="fill">
+      <Card className={`stat-tile tone-${TONES[index % TONES.length]}`}>
+        <VStack gap={1}>
+          <Text type="label" color="secondary">{label}</Text>
+          <div className="stat-value">
+            <Text type="display-3" as="div" hasTabularNumbers><CountUp value={value} format={format} />{suffix}</Text>
+          </div>
+          <Text type="supporting">{caption}</Text>
+        </VStack>
+      </Card>
+    </Reveal>
   )
 }
+
+const whole = (n: number) => formatNumber(Math.round(n))
 
 function Overview({ stats }: { stats: WrappedStatistics }) {
   const o = stats.overview
@@ -163,16 +212,17 @@ function Overview({ stats }: { stats: WrappedStatistics }) {
     <VStack gap={4}>
       <SectionHeader id="overview" title="Overview" />
       <Grid columns={{ minWidth: 150, max: 6, repeat: 'fit' }} gap={4}>
-        <StatTile label="Streams" value={formatNumber(o.total_streams)} caption={`${o.average_stream_minutes.toFixed(1)} min per stream`} />
-        <StatTile label="Listening time" value={formatDuration(o.total_minutes)} caption={`${formatNumber(Math.round(o.total_minutes))} minutes`} />
-        <StatTile label="Artists" value={formatNumber(o.unique_artists)} caption={`${o.streams_per_artist.toFixed(1)} streams each`} />
-        <StatTile label="Tracks" value={formatNumber(o.unique_tracks)} caption={`${o.streams_per_track.toFixed(1)} streams each`} />
-        <StatTile label="Active days" value={`${o.active_days} / ${o.days_in_period}`} caption={`${o.active_day_share}% of the period`} />
-        <StatTile label="Longest streak" value={plural(o.longest_streak, 'day')} caption={`${formatDuration(o.average_minutes_per_active_day)} per active day`} />
+        <StatTile index={0} label="Streams" value={o.total_streams} format={whole} caption={`${o.average_stream_minutes.toFixed(1)} min per stream`} />
+        <StatTile index={1} label="Listening time" value={o.total_minutes} format={(n) => formatDuration(Math.round(n))} caption={`${formatNumber(Math.round(o.total_minutes))} minutes`} />
+        <StatTile index={2} label="Artists" value={o.unique_artists} format={whole} caption={`${o.streams_per_artist.toFixed(1)} streams each`} />
+        <StatTile index={3} label="Tracks" value={o.unique_tracks} format={whole} caption={`${o.streams_per_track.toFixed(1)} streams each`} />
+        <StatTile index={4} label="Active days" value={o.active_days} format={whole} suffix={` / ${o.days_in_period}`} caption={`${o.active_day_share}% of the period`} />
+        <StatTile index={5} label="Longest streak" value={o.longest_streak} format={(n) => plural(Math.round(n), 'day')} caption={`${formatDuration(o.average_minutes_per_active_day)} per active day`} />
       </Grid>
       <Grid columns={{ minWidth: 300, repeat: 'fit' }} gap={4}>
-        {stats.highlights.map((h) => (
-          <Card key={h.title}>
+        {stats.highlights.map((h, i) => (
+          <Reveal key={h.title} delay={(i % 4) * 80} className="fill">
+          <Card className={`highlight-card tone-${TONES[i % TONES.length]}`}>
             <HStack gap={3} vAlign="start">
               <span className="highlight-icon" aria-hidden="true">{h.icon}</span>
               <VStack gap={1}>
@@ -182,6 +232,7 @@ function Overview({ stats }: { stats: WrappedStatistics }) {
               </VStack>
             </HStack>
           </Card>
+          </Reveal>
         ))}
       </Grid>
     </VStack>
@@ -195,7 +246,7 @@ interface RankingRow extends Record<string, unknown> {
   item: RankedItem
 }
 
-function RankingCard({ title, byStreams, byTime }: { title: string; byStreams: RankedItem[]; byTime?: RankedItem[] }) {
+function RankingCard({ title, byStreams, byTime, delay = 0 }: { title: string; byStreams: RankedItem[]; byTime?: RankedItem[]; delay?: number }) {
   const [metric, setMetric] = useState<Metric>('streams')
   const items = metric === 'minutes' && byTime ? byTime : byStreams
   const max = Math.max(...items.map((i) => (metric === 'streams' ? i.streams : i.minutes)), 1)
@@ -235,6 +286,7 @@ function RankingCard({ title, byStreams, byTime }: { title: string; byStreams: R
   return (
     <ChartCard
       title={title}
+      delay={delay}
       actions={byTime && (
         <SegmentedControl label={`Rank ${title.toLowerCase()} by`} value={metric} onChange={(v) => setMetric(v as Metric)} size="sm">
           <SegmentedControlItem value="streams" label="Streams" />
@@ -263,9 +315,9 @@ function Favourites({ stats }: { stats: WrappedStatistics }) {
       />
       <Grid columns={{ minWidth: 420, repeat: 'fit' }} gap={4}>
         <RankingCard title="Top artists" byStreams={stats.top_artists} byTime={stats.top_artists_by_time} />
-        <RankingCard title="Top tracks" byStreams={stats.top_tracks} byTime={stats.top_tracks_by_time} />
+        <RankingCard delay={120} title="Top tracks" byStreams={stats.top_tracks} byTime={stats.top_tracks_by_time} />
         {stats.top_albums.length > 0 && <RankingCard title="Top albums" byStreams={stats.top_albums} />}
-        <RankingCard title="Least streamed artists" byStreams={stats.least_streamed_artists} />
+        <RankingCard delay={120} title="Least streamed artists" byStreams={stats.least_streamed_artists} />
       </Grid>
     </VStack>
   )
@@ -298,7 +350,7 @@ function Timeline({ stats }: { stats: WrappedStatistics }) {
         <ChartCard title="Streams per month">
           <ColumnChart buckets={stats.monthly} ariaLabel="Streams per month" tick={monthTick} height={300} />
         </ChartCard>
-        <ChartCard title="Your biggest days">
+        <ChartCard title="Your biggest days" delay={120}>
           <Table<DayRow>
             data={stats.top_days.map((day) => ({ id: day.date, day }))}
             columns={dayColumns}
@@ -322,7 +374,7 @@ function Habits({ stats }: { stats: WrappedStatistics }) {
         <ChartCard title="Hour of day" subtitle={`Peak at ${String(o.peak_hour).padStart(2, '0')}:00`}>
           <ColumnChart buckets={stats.hours} ariaLabel="Streams per hour of day" tick={hourTick} height={260} />
         </ChartCard>
-        <ChartCard title="Day of week" subtitle={`${stats.weekdays[o.peak_weekday].label} is your day`}>
+        <ChartCard delay={120} title="Day of week" subtitle={`${stats.weekdays[o.peak_weekday].label} is your day`}>
           <WeekdayChart weekdays={stats.weekdays} />
         </ChartCard>
       </Grid>
@@ -390,7 +442,7 @@ function Taste({ stats }: { stats: WrappedStatistics }) {
             <Legend items={t.genres.map((g, i) => ({ label: g.genre, color: colors.get(g.genre) ?? '', value: `${g.share.toFixed(1)}%`, strong: i === 0 }))} />
           </div>
         </ChartCard>
-        <ChartCard title="Holy trinity" subtitle={`${dominant?.icon ?? ''} Mostly ${dominant?.label.toLowerCase() ?? tr.dominant}`}>
+        <ChartCard delay={120} title="Holy trinity" subtitle={`${dominant?.icon ?? ''} Mostly ${dominant?.label.toLowerCase() ?? tr.dominant}`}>
           <TrinityRadar trinity={tr} />
           <HStack gap={4} hAlign="center" wrap="wrap">
             {TRINITY_AXES.map((a) => (
