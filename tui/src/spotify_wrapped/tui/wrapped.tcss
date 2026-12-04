@@ -1,0 +1,180 @@
+Screen {
+    background: $background;
+}
+
+/* ---------- top bar ---------- */
+#topbar {
+    height: 3;
+    padding: 0 2;
+    background: $panel;
+    align-vertical: middle;
+}
+#equalizer {
+    width: 8;
+}
+#brand {
+    width: auto;
+    padding-right: 2;
+}
+#period {
+    width: 1fr;
+    color: $foreground-muted;
+}
+#view-select {
+    width: 22;
+}
+
+/* ---------- tabs ---------- */
+TabbedContent {
+    height: 1fr;
+}
+TabPane {
+    padding: 0;
+}
+TabPane > VerticalScroll {
+    padding: 1 2;
+    scrollbar-size-vertical: 1;
+}
+
+/* ---------- sections ---------- */
+Section {
+    height: auto;
+    border: round $primary 40%;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-subtitle-color: $foreground-muted;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+.columns {
+    height: auto;
+}
+.columns > Section {
+    width: 1fr;
+}
+.columns > Section:first-of-type {
+    margin-right: 1;
+}
+.-narrow .columns {
+    layout: vertical;
+}
+.-narrow .columns > Section {
+    width: 100%;
+    margin-right: 0;
+}
+
+/* ---------- KPI tiles ---------- */
+.stat-grid {
+    grid-size: 3;
+    grid-gutter: 1 2;
+    height: auto;
+    margin-bottom: 1;
+}
+.-narrow .stat-grid {
+    grid-size: 2;
+}
+StatCard {
+    height: auto;
+    background: $surface;
+    border-left: outer $primary;
+    padding: 1 2;
+}
+.stat-label {
+    color: $foreground-muted;
+    text-style: bold;
+}
+.stat-value {
+    color: $primary;
+    text-style: bold;
+    padding: 0;
+}
+.stat-caption {
+    color: $foreground-muted;
+}
+
+/* ---------- highlights ---------- */
+.highlight-grid {
+    grid-size: 2;
+    grid-gutter: 1 2;
+    height: auto;
+}
+.-narrow .highlight-grid {
+    grid-size: 1;
+}
+HighlightCard {
+    height: auto;
+    background: $surface;
+    padding: 1 2;
+}
+.highlight-title {
+    color: $secondary;
+    text-style: bold;
+}
+.highlight-value {
+    text-style: bold;
+    color: $foreground;
+}
+.highlight-detail {
+    color: $foreground-muted;
+}
+
+/* ---------- charts & tables ---------- */
+DataTable {
+    height: auto;
+    max-height: 24;
+    background: $surface;
+    scrollbar-size-horizontal: 0;
+}
+#weekly-chart {
+    height: 10;
+}
+#monthly-chart {
+    height: 12;
+}
+#hours ColumnChart {
+    height: 14;
+}
+
+/* ---------- taste ---------- */
+#genre-pie GenrePie, #trinity TrinityRadar {
+    height: 16;
+}
+#genre-hours GenreHourChart {
+    height: 18;
+}
+.footnote {
+    color: $foreground-muted;
+    padding: 0 1;
+}
+
+/* ---------- colors: every tab has its own accent ---------- */
+.tone-accent Section { border: round $accent 50%; border-title-color: $accent; }
+.tone-secondary Section { border: round $secondary 50%; border-title-color: $secondary; }
+.tone-wrapped-cyan Section { border: round $wrapped-cyan 50%; border-title-color: $wrapped-cyan; }
+.tone-wrapped-orange Section { border: round $wrapped-orange 50%; border-title-color: $wrapped-orange; }
+.tone-wrapped-blue Section { border: round $wrapped-blue 50%; border-title-color: $wrapped-blue; }
+
+/* KPI tiles and highlight cards cycle through the palette. */
+StatCard.c0, HighlightCard.c0 { border-left: outer $primary; background: $primary 8%; }
+StatCard.c1, HighlightCard.c1 { border-left: outer $accent; background: $accent 8%; }
+StatCard.c2, HighlightCard.c2 { border-left: outer $secondary; background: $secondary 8%; }
+StatCard.c3, HighlightCard.c3 { border-left: outer $wrapped-orange; background: $wrapped-orange 8%; }
+StatCard.c4, HighlightCard.c4 { border-left: outer $wrapped-cyan; background: $wrapped-cyan 8%; }
+StatCard.c5, HighlightCard.c5 { border-left: outer $wrapped-blue; background: $wrapped-blue 8%; }
+StatCard.c1 .stat-value, HighlightCard.c1 .highlight-title { color: $accent; }
+StatCard.c2 .stat-value, HighlightCard.c2 .highlight-title { color: $secondary; }
+StatCard.c3 .stat-value, HighlightCard.c3 .highlight-title { color: $wrapped-orange; }
+StatCard.c4 .stat-value, HighlightCard.c4 .highlight-title { color: $wrapped-cyan; }
+StatCard.c5 .stat-value, HighlightCard.c5 .highlight-title { color: $wrapped-blue; }
+HighlightCard.c0 .highlight-title { color: $primary; }
+StatCard:hover, HighlightCard:hover {
+    background: $boost;
+}
+
+/* Tabs: a colored underline per tab. */
+Tabs #--content-tab-overview.-active { color: $primary; }
+Tabs #--content-tab-artists.-active { color: $accent; }
+Tabs #--content-tab-tracks.-active { color: $secondary; }
+Tabs #--content-tab-timeline.-active { color: $wrapped-cyan; }
+Tabs #--content-tab-habits.-active { color: $wrapped-orange; }
+Tabs #--content-tab-taste.-active { color: $wrapped-blue; }

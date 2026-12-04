@@ -1,0 +1,45 @@
+{
+  "name": "my-spotify-wrapped-web",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "prepare-python": "node scripts/prepare-python.mjs",
+    "predev": "npm run prepare-python",
+    "dev": "vite",
+    "typecheck": "tsc -p .",
+    "prebuild": "npm run prepare-python",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "test:python": "node scripts/smoke-pyodide.mjs",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.16",
+    "@astryxdesign/theme-neutral": "^0.7.16",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "@tanstack/charts": "^1.5.0",
+    "@tanstack/react-router": "^1.170.46",
+    "lucide-react": "^1.77.0",
+    "pyodide": "^314.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "^0.7.16",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-core": "^7.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}
