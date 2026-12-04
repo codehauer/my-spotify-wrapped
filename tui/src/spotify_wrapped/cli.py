@@ -1,23 +1,22 @@
-"""Command line entry point: ``spotify-wrapped {tui,web,json}``."""
+"""Command line entry point: ``spotify-wrapped {tui,json}``."""
 
 from __future__ import annotations
 
 import argparse
 import shlex
 import sys
-import webbrowser
 from pathlib import Path
 
-from .enrich import DEFAULT_ARTIST_LIMIT, add_genres
-from .loader import NoStreamingHistoryError, load_streams
-from .sample import demo_streams
-from .statistics import Report, build_report
+from spotify_wrapped_core.enrich import DEFAULT_ARTIST_LIMIT, add_genres
+from spotify_wrapped_core.loader import NoStreamingHistoryError, load_streams
+from spotify_wrapped_core.sample import demo_streams
+from spotify_wrapped_core.statistics import Report, build_report
 
 
 def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("-d", "--data", type=Path, metavar="PATH",
-                        help="your unpacked Spotify export (folder or single JSON file)")
+                        help="your Spotify export: the ZIP archive, the unpacked folder or a single JSON file")
     source.add_argument("--demo", action="store_true", help="use a generated, fictional history instead")
     parser.add_argument("-y", "--year", type=int, help="year to show first (default: all time)")
     parser.add_argument("-n", "--top", type=int, default=10, metavar="N", help="length of rankings (default: 10)")
@@ -34,7 +33,8 @@ def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spotify-wrapped",
-        description="Visualize your Spotify data export – in the terminal or in the browser.",
+        description="Visualize your Spotify data export in the terminal. "
+                    "(The web app runs entirely in your browser; see the README.)",
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
@@ -42,12 +42,6 @@ def build_parser() -> argparse.ArgumentParser:
     _add_data_arguments(tui)
     tui.add_argument("--serve", action="store_true", help="serve the terminal UI in the browser (textual-serve)")
     tui.add_argument("--port", type=int, default=8000, help="port for --serve (default: 8000)")
-
-    web = commands.add_parser("web", help="create a self-contained HTML report")
-    _add_data_arguments(web)
-    web.add_argument("-o", "--output", type=Path, default=Path("spotify_wrapped.html"),
-                     help="output file or folder (default: ./spotify_wrapped.html)")
-    web.add_argument("--open", action="store_true", help="open the report in your browser")
 
     json_cmd = commands.add_parser("json", help="export the raw statistics as JSON")
     _add_data_arguments(json_cmd)
@@ -90,13 +84,6 @@ def main(argv: list[str] | None = None) -> int:
             from .tui import run_tui
 
             run_tui(report)
-        elif args.command == "web":
-            from .web import write_html_report
-
-            path = write_html_report(report, args.output)
-            print(f"Wrote your report to {path}")
-            if args.open:
-                webbrowser.open(path.resolve().as_uri())
         elif args.command == "json":
             if args.output:
                 args.output.write_text(report.to_json(indent=2), encoding="utf-8")

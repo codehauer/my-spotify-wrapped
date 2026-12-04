@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { barY, cell, defineChart } from '@tanstack/charts'
 import { angleGrid, pie, polar, radialArc, radialArea, radialDot, radialGrid, radialLine } from '@tanstack/charts/polar'
 import { AnimatedChart as Chart } from './motion'
+import { HEATMAP_COMPACT_HEIGHT, heatmapScales } from './charts'
 import { scaleBand } from '@tanstack/charts/scales/band'
 import { scaleLinear } from '@tanstack/charts/scales/linear'
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal'
@@ -137,7 +138,7 @@ function moodLevel(happiness: number | null, average: number, spread: number): s
 }
 
 /** Weekday × hour heatmap of the happiness of what was played. */
-export function MoodHeatmap({ cells, average }: { cells: MoodCell[]; average: number }) {
+export function MoodHeatmap({ cells, average, compact = false }: { cells: MoodCell[]; average: number; compact?: boolean }) {
   const definition = useMemo(() => {
     const values = cells.flatMap((c) => (c.happiness === null ? [] : [Math.abs(c.happiness - average)]))
     const spread = Math.max(1, ...values)
@@ -148,14 +149,11 @@ export function MoodHeatmap({ cells, average }: { cells: MoodCell[]; average: nu
       level: moodLevel(c.happiness, average, spread),
     }))
     return defineChart({
-      marks: [cell(data, { x: 'hourLabel', y: 'day', color: 'level', key: (d) => `${d.weekday}-${d.hour}`, inset: 1, radius: 3 })],
-      scales: {
-        x: {
-          scale: () => scaleBand<string>().domain(data.slice(0, 24).map((d) => d.hourLabel)).padding(0),
-          axis: { ticks: { format: (h: string) => (Number(h) % 3 === 0 ? h : '') } },
-        },
-        y: { scale: () => scaleBand<string>().domain(WEEKDAYS_SHORT).padding(0) },
-      },
+      marks: [cell(data, {
+        ...(compact ? { x: 'day', y: 'hourLabel' } : { x: 'hourLabel', y: 'day' }),
+        color: 'level', key: (d) => `${d.weekday}-${d.hour}`, inset: 1, radius: 3,
+      })],
+      scales: heatmapScales(data.slice(0, 24).map((d) => d.hourLabel), compact),
       color: {
         scale: () => scaleOrdinal<string, string>().domain([...MOOD_LEVELS, NO_DATA]).range([...MOOD_COLORS, 'var(--wrapped-heat-empty)']),
       },
@@ -177,8 +175,8 @@ export function MoodHeatmap({ cells, average }: { cells: MoodCell[]; average: nu
         },
       },
     })
-  }, [cells, average])
-  return <Chart definition={definition} height={250} ariaLabel="Mood of your music by weekday and hour" className="chart" />
+  }, [cells, average, compact])
+  return <Chart key={String(compact)} definition={definition} height={compact ? HEATMAP_COMPACT_HEIGHT : 250} ariaLabel="Mood of your music by weekday and hour" className="chart" />
 }
 
 /** 100 % stacked columns: which genres play at which hour of the day. */

@@ -11,7 +11,7 @@ artist. Two sources are supported:
   ``{"Some Artist": "Hip-Hop & Rap", "Other Artist": ["dream pop", "sad"]}``.
 
 :func:`apply_genres` adds the columns ``genre`` (one of
-:data:`spotify_wrapped.genres.GENRES` or missing), ``valence`` and ``energy``.
+:data:`spotify_wrapped_core.genres.GENRES` or missing), ``valence`` and ``energy``.
 """
 
 from __future__ import annotations
@@ -85,12 +85,16 @@ def _fetch_json(url: str) -> Any:
         return json.load(response)
 
 
-def musicbrainz_tags(artist: str, fetch_json: Callable[[str], Any] = _fetch_json) -> Tags | None:
-    """Look up the community tags of ``artist``; ``None`` if no confident match exists."""
+def musicbrainz_query_url(artist: str) -> str:
+    """The MusicBrainz search URL for ``artist`` (JSON, top 5 candidates)."""
     escaped = _LUCENE_SPECIAL.sub(r"\\\1", artist)
     query = f'artist:"{escaped}"'
-    url = f"{MUSICBRAINZ_URL}?{urllib.parse.urlencode({'query': query, 'fmt': 'json', 'limit': 5})}"
-    candidates = fetch_json(url).get("artists", [])
+    return f"{MUSICBRAINZ_URL}?{urllib.parse.urlencode({'query': query, 'fmt': 'json', 'limit': 5})}"
+
+
+def tags_from_search(artist: str, result: Any) -> Tags | None:
+    """Pick the tags of ``artist`` from a MusicBrainz search result; ``None`` if no confident match exists."""
+    candidates = result.get("artists", []) if isinstance(result, dict) else []
     wanted = artist.casefold()
     exact = [c for c in candidates
              if wanted in {str(c.get("name", "")).casefold(), str(c.get("sort-name", "")).casefold()}]
@@ -102,6 +106,11 @@ def musicbrainz_tags(artist: str, fetch_json: Callable[[str], Any] = _fetch_json
         if tags:
             return tags
     return None
+
+
+def musicbrainz_tags(artist: str, fetch_json: Callable[[str], Any] = _fetch_json) -> Tags | None:
+    """Look up the community tags of ``artist``; ``None`` if no confident match exists."""
+    return tags_from_search(artist, fetch_json(musicbrainz_query_url(artist)))
 
 
 class MusicBrainzLookup:
@@ -153,6 +162,11 @@ class MusicBrainzLookup:
             if missing:
                 self.save()
         return {a: profile_from_tags(self.cache[a] or []) for a in artists if a in self.cache}
+
+
+def genres_from_tags(tags: Mapping[str, Tags | list[str] | None]) -> dict[str, ArtistGenre | None]:
+    """Turn already fetched tags per artist (e.g. by the browser) into genre profiles."""
+    return {artist: profile_from_tags(t or []) for artist, t in tags.items()}
 
 
 def add_genres(frame: pd.DataFrame, source: str, *, limit: int = DEFAULT_ARTIST_LIMIT,

@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from spotify_wrapped.loader import NoStreamingHistoryError, load_streams
-from spotify_wrapped.sample import demo_streams, write_sample_export
-from spotify_wrapped.statistics import build_report
+from spotify_wrapped_core.loader import NoStreamingHistoryError, load_streams
+from spotify_wrapped_core.sample import demo_streams, write_sample_export
+from spotify_wrapped_core.statistics import build_report
 
 MIN = 60_000
 
@@ -111,3 +111,32 @@ def test_extended_export_roundtrip(tmp_path):
 def test_unknown_year():
     with pytest.raises(ValueError, match="Available years"):
         build_report(demo_streams(), year=1999)
+
+
+def test_load_export_reads_spotify_zip(tmp_path):
+    import io
+    import zipfile
+
+    from spotify_wrapped_core.loader import load_export
+    from spotify_wrapped_core.sample import generate_records
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("Spotify Extended Streaming History/Streaming_History_Audio_2025_0.json",
+                         json.dumps(generate_records(days=20)))
+        archive.writestr("Spotify Extended Streaming History/ReadMeFirst.pdf", b"%PDF")
+        archive.writestr("__MACOSX/._Streaming_History_Audio_2025_0.json", b"\x00junk")
+        archive.writestr("Userdata.json", json.dumps({"username": "nobody"}))
+    from_zip = load_export([("my_spotify_data.zip", buffer.getvalue())], "UTC")
+    write_sample_export(tmp_path, days=20)
+    assert from_zip.equals(load_streams(tmp_path, timezone="UTC"))
+    # A ZIP file on disk works as well.
+    (tmp_path / "export.zip").write_bytes(buffer.getvalue())
+    assert len(load_streams(tmp_path / "export.zip", timezone="UTC")) == len(from_zip)
+
+
+def test_load_export_rejects_unrelated_files():
+    from spotify_wrapped_core.loader import load_export
+
+    with pytest.raises(NoStreamingHistoryError):
+        load_export([("notes.json", b"{}"), ("broken.json", b"\xff"), ("image.png", b"PNG")])

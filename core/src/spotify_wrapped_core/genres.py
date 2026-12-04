@@ -1,7 +1,7 @@
 """Genre taxonomy, mood and "holy trinity" profiles.
 
 The Spotify export contains no genres and no audio features. Genres are looked
-up per artist (see :mod:`spotify_wrapped.enrich`) as free-form tags, e.g.
+up per artist (see :mod:`spotify_wrapped_core.enrich`) as free-form tags, e.g.
 ``"german hip hop"`` or ``"dream pop"``. This module folds those tags into a
 small set of :data:`GENRES` and attaches a rough profile to each of them:
 

@@ -11,8 +11,8 @@ from textual.reactive import reactive
 from textual.theme import Theme
 from textual.widgets import Footer, Label, Select, Static, TabbedContent, TabPane
 
-from ..formatting import format_duration, format_number, plural
-from ..statistics import Report, WrappedStatistics
+from spotify_wrapped_core.formatting import format_duration, format_number, plural
+from spotify_wrapped_core.statistics import Report, WrappedStatistics
 from .widgets import (
     ColumnChart, Equalizer, GenreHourChart, GenrePie, Heatmap, HighlightCard, HorizontalBars, MoodHeatmap,
     RainbowTitle, RankingTable, Section, StatCard, TopDaysTable, TrinityRadar, animations_enabled,

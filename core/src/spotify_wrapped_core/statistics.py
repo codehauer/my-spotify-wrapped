@@ -1,7 +1,7 @@
 """The statistics engine shared by every user interface.
 
 All number crunching happens here. :func:`build_report` turns the normalized
-streams frame from :mod:`spotify_wrapped.loader` into a :class:`Report`: plain,
+streams frame from :mod:`spotify_wrapped_core.loader` into a :class:`Report`: plain,
 JSON-serializable dataclasses that the TUI renders directly and the web UI
 receives as JSON (see ``web/src/types.ts`` for the TypeScript mirror).
 
@@ -152,7 +152,7 @@ class MoodCell:
 
 @dataclass(frozen=True)
 class Trinity:
-    """The atzig/fotzig/mausig profile, each 0–100 (see :mod:`spotify_wrapped.genres`)."""
+    """The atzig/fotzig/mausig profile, each 0–100 (see :mod:`spotify_wrapped_core.genres`)."""
 
     atzig: float
     fotzig: float
@@ -202,7 +202,7 @@ class WrappedStatistics:
     hours: list[Bucket]
     heatmap: list[HeatCell]
     taste: TasteProfile | None = None
-    """Genres, mood and the trinity; ``None`` when no genres are known (see :mod:`spotify_wrapped.enrich`)."""
+    """Genres, mood and the trinity; ``None`` when no genres are known (see :mod:`spotify_wrapped_core.enrich`)."""
 
 
 @dataclass
@@ -384,7 +384,7 @@ def compute_taste(frame: pd.DataFrame) -> TasteProfile | None:
     if "genre" not in frame:
         return None
     if "weekday" not in frame:
-        frame = frame.assign(hour=frame["played_at"].dt.hour, weekday=frame["played_at"].dt.weekday)
+        frame = frame.assign(hour=frame["played_at"].dt.hour, weekday=frame["played_at"].dt.day_of_week)
     known = frame[frame["genre"].notna() & frame["genre"].isin(list(BY_NAME))]
     if known.empty:
         return None
@@ -460,7 +460,7 @@ def compute_statistics(frame: pd.DataFrame, *, top_n: int = 10, key: str = ALL_T
     frame = frame.assign(
         date=frame["played_at"].dt.date,
         hour=frame["played_at"].dt.hour,
-        weekday=frame["played_at"].dt.weekday,
+        weekday=frame["played_at"].dt.day_of_week,
         month=frame["played_at"].dt.strftime("%Y-%m"),
     )
     total_streams = len(frame)

@@ -13,9 +13,9 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import DataTable, Label, Static
 
-from ..formatting import format_duration, format_number
-from ..genres import OTHER
-from ..statistics import Bucket, DayStat, GenreHour, GenreShare, HeatCell, Highlight, MoodCell, RankedItem, Trinity
+from spotify_wrapped_core.formatting import format_duration, format_number
+from spotify_wrapped_core.genres import OTHER
+from spotify_wrapped_core.statistics import Bucket, DayStat, GenreHour, GenreShare, HeatCell, Highlight, MoodCell, RankedItem, Trinity
 from datetime import date
 
 _HORIZONTAL_BLOCKS = " ▏▎▍▌▋▊▉█"

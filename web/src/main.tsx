@@ -1,50 +1,38 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, forwardRef, type AnchorHTMLAttributes } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Link, RouterProvider } from '@tanstack/react-router'
+import { LinkProvider } from '@astryxdesign/core/Link'
 import { Theme } from '@astryxdesign/core/theme'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 import '@fontsource-variable/figtree'
 import './styles.css'
-import { App, type ColorMode } from './App'
-import { loadReport } from './data'
-import type { Report } from './types'
+import { ColorModeProvider } from './colorMode'
+import { router } from './router'
 
-const MODE_KEY = 'my-spotify-wrapped:mode'
-
-function readMode(): ColorMode {
-  try {
-    const stored = localStorage.getItem(MODE_KEY)
-    if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
-  } catch {
-    // Storage can be unavailable (private mode, file:// restrictions).
-  }
-  return 'system'
-}
-
-function Root({ report, error }: { report?: Report; error?: string }) {
-  const [mode, setMode] = useState<ColorMode>(readMode)
-  const changeMode = (next: ColorMode) => {
-    setMode(next)
-    try {
-      localStorage.setItem(MODE_KEY, next)
-    } catch {
-      // Ignore: the choice just won't be remembered.
+/**
+ * Astryx renders links (TopNavItem, Button with href, ...) through this component:
+ * app paths ("/report/taste") go through the router and keep the selected period;
+ * everything else stays a normal link.
+ */
+const RouterLink = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href?: string }>(
+  function RouterLink({ href, ...props }, ref) {
+    if (href?.startsWith('/')) {
+      return <Link ref={ref} to={href} search={(previous: { view?: string }) => ({ view: previous.view })} {...props} />
     }
-  }
-  return (
-    <Theme theme={neutralTheme} mode={mode}>
-      {report ? (
-        <App report={report} mode={mode} onModeChange={changeMode} />
-      ) : (
-        <div className="page">
-          <EmptyState title="No statistics to show" description={error} headingLevel={1} />
-        </div>
-      )}
-    </Theme>
-  )
-}
+    return <a ref={ref} href={href} {...props} />
+  },
+)
 
-const root = createRoot(document.getElementById('root')!)
-loadReport()
-  .then((report) => root.render(<StrictMode><Root report={report} /></StrictMode>))
-  .catch((error: unknown) => root.render(<Root error={error instanceof Error ? error.message : String(error)} />))
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ColorModeProvider>
+      {(mode) => (
+        <Theme theme={neutralTheme} mode={mode}>
+          <LinkProvider component={RouterLink}>
+            <RouterProvider router={router} />
+          </LinkProvider>
+        </Theme>
+      )}
+    </ColorModeProvider>
+  </StrictMode>,
+)

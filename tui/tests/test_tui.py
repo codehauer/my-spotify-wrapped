@@ -1,7 +1,7 @@
 import asyncio
 
-from spotify_wrapped.sample import demo_streams
-from spotify_wrapped.statistics import build_report
+from spotify_wrapped_core.sample import demo_streams
+from spotify_wrapped_core.statistics import build_report
 from spotify_wrapped.tui import WrappedApp
 from spotify_wrapped.tui.app import ViewPane
 

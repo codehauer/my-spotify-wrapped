@@ -1,44 +1,34 @@
+// The report sections. Each one is its own route (see router.tsx).
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { Button } from '@astryxdesign/core/Button'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Card } from '@astryxdesign/core/Card'
 import { Divider } from '@astryxdesign/core/Divider'
 import { Grid } from '@astryxdesign/core/Grid'
-import { Icon } from '@astryxdesign/core/Icon'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Selector } from '@astryxdesign/core/Selector'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
-import { Moon, Sun, SunMoon } from 'lucide-react'
-import { ColumnChart, ListeningHeatmap, WeekdayChart, WeeklyChart, heatLegend } from './charts'
-import { CountUp, Reveal } from './motion'
-import { GenreDonut, GenreHoursChart, MoodHeatmap, TRINITY_AXES, TrinityRadar, genreColors, moodLegend } from './taste'
-import { formatDate, formatDuration, formatNumber, formatWeekdayDate, plural } from './format'
-import type { DayStat, RankedItem, Report, WrappedStatistics } from './types'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { ColumnChart, ListeningHeatmap, WeekdayChart, WeeklyChart, heatLegend } from '../charts'
+import { CountUp, Reveal } from '../motion'
+import { GenreDonut, GenreHoursChart, MoodHeatmap, TRINITY_AXES, TrinityRadar, genreColors, moodLegend } from '../taste'
+import { formatDate, formatDuration, formatNumber, formatWeekdayDate, plural } from '../format'
+import type { DayStat, RankedItem, Report, WrappedStatistics } from '../types'
+import { useCardMinWidth, useIsNarrow } from '../hooks'
 
-export type ColorMode = 'system' | 'light' | 'dark'
-
-const SECTIONS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'favourites', label: 'Favourites' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'habits', label: 'Habits' },
-  { id: 'taste', label: 'Taste' },
-]
 
 /** Every section has its own accent color; charts inside pick it up via --wrapped-accent. */
-type Tone = 'green' | 'pink' | 'violet' | 'orange' | 'blue'
+export type Tone = 'green' | 'pink' | 'violet' | 'orange' | 'blue'
 const TONES: Tone[] = ['green', 'pink', 'violet', 'orange', 'blue']
 
-function Tone({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Tone({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <section className={`tone tone-${tone}`}>{children}</section>
 }
 
 /** The brand mark: a small, bouncing equalizer. */
-function Equalizer() {
+export function Equalizer() {
   return (
     <span className="brand-mark" aria-hidden="true">
       {[0, 1, 2, 3].map((i) => <span key={i} className="eq-bar" style={{ '--i': i } as CSSProperties} />)}
@@ -46,76 +36,17 @@ function Equalizer() {
   )
 }
 
-export function App({ report, mode, onModeChange }: {
-  report: Report
-  mode: ColorMode
-  onModeChange: (mode: ColorMode) => void
-}) {
-  const [viewKey, setViewKey] = useState(report.default_view)
-  const stats = report.views[viewKey] ?? report.views[report.default_view]
-  const viewOptions = ['all', ...report.years.map(String)].map((key) => ({ value: key, label: report.views[key].label }))
-  const nextMode: ColorMode = mode === 'system' ? 'dark' : mode === 'dark' ? 'light' : 'system'
-
-  return (
-    <Layout
-      height="auto"
-      header={
-        <TopNav
-          label="Report sections"
-          heading={<TopNavHeading logo={<Equalizer />} heading="My Spotify Wrapped" />}
-          startContent={SECTIONS.map((s) => <TopNavItem key={s.id} label={s.label} href={`#${s.id}`} />)}
-          endContent={
-            <HStack gap={2} vAlign="center">
-              {viewOptions.length <= 5 ? (
-                <SegmentedControl label="Period" value={viewKey} onChange={setViewKey} size="sm">
-                  {viewOptions.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
-                </SegmentedControl>
-              ) : (
-                <Selector label="Period" isLabelHidden size="sm" variant="secondary" options={viewOptions} value={viewKey} onChange={setViewKey} />
-              )}
-              <IconButton
-                label={`Color mode: ${mode}. Switch to ${nextMode}`}
-                tooltip={`Theme: ${mode}`}
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon={mode === 'system' ? SunMoon : mode === 'dark' ? Moon : Sun} />}
-                onClick={() => onModeChange(nextMode)}
-              />
-            </HStack>
-          }
-        />
-      }
-      content={
-        <LayoutContent padding={6}>
-          <main className="page">
-            {/* Keyed by the period, so switching years replays every animation. */}
-            <VStack gap={10} key={stats.key}>
-              <Hero stats={stats} report={report} />
-              <Tone tone="green"><Overview stats={stats} /></Tone>
-              <Tone tone="pink"><Favourites stats={stats} /></Tone>
-              <Tone tone="violet"><Timeline stats={stats} /></Tone>
-              <Tone tone="orange"><Habits stats={stats} /></Tone>
-              <Tone tone="blue"><Taste stats={stats} /></Tone>
-              <Footer report={report} />
-            </VStack>
-          </main>
-        </LayoutContent>
-      }
-    />
-  )
-}
-
 // --------------------------------------------------------------------------
 // Building blocks
 // --------------------------------------------------------------------------
 
-function SectionHeader({ id, title, description }: { id: string; title: string; description?: string }) {
+function SectionHeader({ id, title, description, level = 1 }: { id: string; title: string; description?: string; level?: 1 | 2 }) {
   return (
     <Reveal>
       <VStack gap={1}>
         <span id={id} className="anchor" />
         <span className="section-bar" aria-hidden="true" />
-        <div className="section-title"><Heading level={2}>{title}</Heading></div>
+        <div className="section-title"><Heading level={level}>{title}</Heading></div>
         {description && <Text type="supporting">{description}</Text>}
       </VStack>
     </Reveal>
@@ -151,7 +82,7 @@ function ChartCard({ title, subtitle, children, actions, delay = 0 }: {
 // Sections
 // --------------------------------------------------------------------------
 
-function Hero({ stats, report }: { stats: WrappedStatistics; report: Report }) {
+export function Hero({ stats, report }: { stats: WrappedStatistics; report: Report }) {
   const title = stats.year ? `Your ${stats.year} in music` : 'Your music, all time'
   return (
     <div className="hero">
@@ -168,7 +99,7 @@ function Hero({ stats, report }: { stats: WrappedStatistics; report: Report }) {
           {formatDate(stats.period_start)} – {formatDate(stats.period_end)} · times in {report.timezone}
         </Text>
       </HStack>
-      <div className="hero-title"><Text type="display-2" as="div">{title}</Text></div>
+      <div className="hero-title"><Text type="display-2" as="h1">{title}</Text></div>
       <Text type="large" color="secondary">
         {plural(stats.overview.total_streams, 'stream')}, {formatDuration(stats.overview.total_minutes)} of listening and{' '}
         {plural(stats.overview.unique_artists, 'artist')}. Here is what stood out.
@@ -206,11 +137,11 @@ function StatTile({ label, value, format, suffix = '', caption, index }: {
 
 const whole = (n: number) => formatNumber(Math.round(n))
 
-function Overview({ stats }: { stats: WrappedStatistics }) {
+export function Overview({ stats }: { stats: WrappedStatistics }) {
   const o = stats.overview
   return (
     <VStack gap={4}>
-      <SectionHeader id="overview" title="Overview" />
+      <SectionHeader id="overview" title="Overview" level={2} />
       <Grid columns={{ minWidth: 150, max: 6, repeat: 'fit' }} gap={4}>
         <StatTile index={0} label="Streams" value={o.total_streams} format={whole} caption={`${o.average_stream_minutes.toFixed(1)} min per stream`} />
         <StatTile index={1} label="Listening time" value={o.total_minutes} format={(n) => formatDuration(Math.round(n))} caption={`${formatNumber(Math.round(o.total_minutes))} minutes`} />
@@ -305,7 +236,8 @@ function RankingCard({ title, byStreams, byTime, delay = 0 }: { title: string; b
   )
 }
 
-function Favourites({ stats }: { stats: WrappedStatistics }) {
+export function Favourites({ stats }: { stats: WrappedStatistics }) {
+  const cardMin = useCardMinWidth()
   return (
     <VStack gap={4}>
       <SectionHeader
@@ -313,7 +245,7 @@ function Favourites({ stats }: { stats: WrappedStatistics }) {
         title="Favourites"
         description={`Your top ${stats.top_artists.length} artists account for ${stats.overview.top_artists_share}% of all streams.`}
       />
-      <Grid columns={{ minWidth: 420, repeat: 'fit' }} gap={4}>
+      <Grid columns={{ minWidth: cardMin, repeat: 'fit' }} gap={4}>
         <RankingCard title="Top artists" byStreams={stats.top_artists} byTime={stats.top_artists_by_time} />
         <RankingCard delay={120} title="Top tracks" byStreams={stats.top_tracks} byTime={stats.top_tracks_by_time} />
         {stats.top_albums.length > 0 && <RankingCard title="Top albums" byStreams={stats.top_albums} />}
@@ -328,7 +260,8 @@ interface DayRow extends Record<string, unknown> {
   day: DayStat
 }
 
-function Timeline({ stats }: { stats: WrappedStatistics }) {
+export function Timeline({ stats }: { stats: WrappedStatistics }) {
+  const cardMin = useCardMinWidth()
   const busiest = stats.weekly.reduce((a, b) => (b.streams > a.streams ? b : a), stats.weekly[0])
   const monthTick = useMemo(() => {
     const every = Math.max(1, Math.ceil(stats.monthly.length / 8))
@@ -346,7 +279,7 @@ function Timeline({ stats }: { stats: WrappedStatistics }) {
       <ChartCard title="Streams per week" subtitle={busiest ? `Busiest: ${busiest.label} with ${plural(busiest.streams, 'stream')}` : undefined}>
         <WeeklyChart weeks={stats.weekly} />
       </ChartCard>
-      <Grid columns={{ minWidth: 420, repeat: 'fit' }} gap={4}>
+      <Grid columns={{ minWidth: cardMin, repeat: 'fit' }} gap={4}>
         <ChartCard title="Streams per month">
           <ColumnChart buckets={stats.monthly} ariaLabel="Streams per month" tick={monthTick} height={300} />
         </ChartCard>
@@ -364,13 +297,15 @@ function Timeline({ stats }: { stats: WrappedStatistics }) {
   )
 }
 
-function Habits({ stats }: { stats: WrappedStatistics }) {
+export function Habits({ stats }: { stats: WrappedStatistics }) {
+  const cardMin = useCardMinWidth()
   const o = stats.overview
+  const narrow = useIsNarrow()
   const hourTick = (label: string, index: number) => (index % 3 === 0 ? label.slice(0, 2) : '')
   return (
     <VStack gap={4}>
       <SectionHeader id="habits" title="Habits" description="When the music plays." />
-      <Grid columns={{ minWidth: 420, repeat: 'fit' }} gap={4}>
+      <Grid columns={{ minWidth: cardMin, repeat: 'fit' }} gap={4}>
         <ChartCard title="Hour of day" subtitle={`Peak at ${String(o.peak_hour).padStart(2, '0')}:00`}>
           <ColumnChart buckets={stats.hours} ariaLabel="Streams per hour of day" tick={hourTick} height={260} />
         </ChartCard>
@@ -378,8 +313,8 @@ function Habits({ stats }: { stats: WrappedStatistics }) {
           <WeekdayChart weekdays={stats.weekdays} />
         </ChartCard>
       </Grid>
-      <ChartCard title="Weekday × hour" subtitle="Each cell is one hour of the week">
-        <ListeningHeatmap cells={stats.heatmap} />
+      <ChartCard title="Weekday × hour" subtitle={narrow ? 'One cell per hour of the week; days across, hours down' : 'Each cell is one hour of the week'}>
+        <ListeningHeatmap cells={stats.heatmap} compact={narrow} />
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Text type="supporting">Fewer streams</Text>
           {heatLegend.map((l) => (
@@ -406,19 +341,15 @@ function Legend({ items }: { items: { label: string; color: string; value?: stri
   )
 }
 
-function Taste({ stats }: { stats: WrappedStatistics }) {
+export function Taste({ stats }: { stats: WrappedStatistics }) {
+  const cardMin = useCardMinWidth()
+  const narrow = useIsNarrow()
   const t = stats.taste
   if (!t) {
     return (
       <VStack gap={4}>
         <SectionHeader id="taste" title="Taste" />
-        <Card>
-          <Text type="supporting">
-            Your Spotify export contains no genres. Create the report with <code>--genres</code> to look up the genres of your
-            most played artists on MusicBrainz (only artist names are sent, results are cached), or with{' '}
-            <code>--genres my_genres.json</code> to provide them yourself.
-          </Text>
-        </Card>
+        <NoGenres />
       </VStack>
     )
   }
@@ -435,7 +366,7 @@ function Taste({ stats }: { stats: WrappedStatistics }) {
         title="Taste"
         description={`Genres, mood and your holy trinity. ${t.coverage}% of your listening time has a known genre.`}
       />
-      <Grid columns={{ minWidth: 420, repeat: 'fit' }} gap={4}>
+      <Grid columns={{ minWidth: cardMin, repeat: 'fit' }} gap={4}>
         <ChartCard title="Genres" subtitle="Share of your listening time">
           <div className="donut-layout">
             <GenreDonut genres={t.genres} />
@@ -455,7 +386,7 @@ function Taste({ stats }: { stats: WrappedStatistics }) {
         </ChartCard>
       </Grid>
       <ChartCard title="Mood by weekday and hour" subtitle={moments}>
-        <MoodHeatmap cells={t.mood_heatmap} average={t.average_happiness} />
+        <MoodHeatmap cells={t.mood_heatmap} average={t.average_happiness} compact={narrow} />
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Text type="supporting">Sadder</Text>
           {moodLegend.map((l) => <span key={l.label} className="heat-swatch" style={{ background: l.color }} title={l.label} />)}
@@ -474,13 +405,30 @@ function Taste({ stats }: { stats: WrappedStatistics }) {
   )
 }
 
-function Footer({ report }: { report: Report }) {
+function NoGenres() {
+  const navigate = useNavigate()
+  return (
+    <Card className="no-genres">
+      <VStack gap={3} hAlign="start">
+        <Heading level={3}>Genres are not part of your Spotify export</Heading>
+        <Text type="supporting">
+          Turn on <b>Look up genres</b> before analysing to see your genre mix, the mood of your music and your holy trinity
+          (atzig, fotzig, mausig). The genres of your most played artists are then looked up on MusicBrainz, a free music
+          encyclopedia: only artist names are sent, never your listening history.
+        </Text>
+        <Button label="Analyse again with genres" variant="primary" onClick={() => void navigate({ to: '/', search: { genres: true } })} />
+      </VStack>
+    </Card>
+  )
+}
+
+export function Footer({ report }: { report: Report }) {
   return (
     <VStack gap={3}>
       <Divider />
       <Text type="supporting">
-        Generated {new Date(report.generated_at).toLocaleString()} by My Spotify Wrapped from your personal Spotify data export.
-        Everything was computed on your own computer; this file contains no tracking and needs no internet connection.
+        Computed {new Date(report.generated_at).toLocaleString()} by My Spotify Wrapped, right here in your browser. Your
+        Spotify data was never uploaded anywhere: there is no server, no account and no tracking.
       </Text>
     </VStack>
   )

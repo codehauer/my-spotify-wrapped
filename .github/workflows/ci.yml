@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    name: Python (core + terminal UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Core tests and type check
+        working-directory: core
+        run: uv run pytest && uv run mypy
+      - name: Terminal UI tests and type check
+        working-directory: tui
+        run: uv run pytest && uv run mypy
+
+  web:
+    name: Web app (core in Pyodide)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Cache the Pyodide packages
+        uses: actions/cache@v4
+        with:
+          path: web/public/pyodide
+          key: pyodide-${{ hashFiles('web/package-lock.json') }}
+      - run: npm ci
+        working-directory: web
+      - name: Type check and build
+        working-directory: web
+        run: npm run build
+      - name: Run the core in Pyodide and compare with native Python
+        working-directory: web
+        run: npm run test:python

@@ -1,15 +1,21 @@
 # My Spotify Wrapped
 
 I created this project because a good friend of mine was not satisfied with the content of 2022's Spotify Wrapped.
-It turns the data Spotify gathers about you into your own Wrapped: **in the terminal** or as **a web page** you can open in any browser.
+It turns the data Spotify gathers about you into your own Wrapped, whenever you like. There are two apps:
 
-It uses the personal data export you can request from Spotify on your [privacy page](https://www.spotify.com/account/privacy/) at any time (thanks to the European GDPR).
-Everything is computed locally on your computer. Nothing is uploaded anywhere.
+- **The web app** runs in any browser on your phone, tablet or laptop, and can be installed like an app. Nothing to set up: open it and choose the ZIP file Spotify sent you.
+- **The terminal app** is a desktop client for people who live in the terminal.
 
-| Web report | Terminal UI |
-| --- | --- |
-| ![Web report](docs/web-overview.png) | ![Terminal UI](docs/tui-overview.png) |
-| ![Web report, habits in dark mode](docs/web-habits.png) | ![Terminal UI, habits](docs/tui-habits.png) |
+Both use the personal data export you can request from Spotify on your [privacy page](https://www.spotify.com/account/privacy/) at any time (thanks to the European GDPR), and both compute exactly the same statistics with the same code.
+
+**Your data stays on your device.** The web app has no server: the statistics are computed by Python running *inside your browser* (WebAssembly). Your export is never uploaded anywhere.
+
+| Web app | On your phone | Terminal app |
+| --- | --- | --- |
+| ![Web app: start page](docs/web-start.png) | ![Web app on a phone](docs/web-phone.png) | ![Terminal UI](docs/tui-overview.png) |
+| ![Web app: overview](docs/web-overview.png) | ![Web app on a phone: habits](docs/web-phone-habits.png) | ![Terminal UI, habits](docs/tui-habits.png) |
+
+![Web app: taste in dark mode](docs/web-taste.png)
 
 ## What you get
 
@@ -18,48 +24,73 @@ Everything is computed locally on your computer. Nothing is uploaded anywhere.
 - Rankings: top artists, tracks and albums by streams or by listening time, plus the least streamed artists
 - Timeline: streams per week and month and your biggest days
 - Habits: hour of day, day of week and a weekday × hour heatmap
-- Taste (with `--genres`): a genre pie chart, your *atzig / fotzig / mausig* holy trinity as a radar chart, a mood (happy ↔ sad) heatmap by weekday and hour, and which genres you play at which hour
+- Taste (optional genre lookup): a genre pie chart, your *atzig / fotzig / mausig* holy trinity as a radar chart, a mood (happy ↔ sad) heatmap by weekday and hour, and which genres you play at which hour
 - A view for all time and for every single year
 
-## Usage
+## Get your data
+
+1. Open your [Spotify privacy settings](https://www.spotify.com/account/privacy/) and request your data.
+2. **Account data** covers the last year and arrives within a few days. **Extended streaming history** covers your whole Spotify life and takes up to 30 days. Both work.
+3. Spotify emails you a ZIP file (`my_spotify_data.zip`). You don't need to unpack it.
+
+## The web app
+
+Open the app, choose the ZIP and press **Show my Wrapped**. Or press **Try it with demo data** to look around first.
+
+- **Private.** Python and pandas run inside your browser. The app only ever contacts its own website (to load itself) and, if you turn on the genre lookup, MusicBrainz; the page's Content Security Policy enforces this for the page.
+- **Works offline.** After the first visit (which downloads about 20 MB of Python runtime, cached afterwards) the app also works without a connection.
+- **Installable** (PWA): use *Install* in Chrome or Edge, or *Share → Add to Home Screen* on iPhone and iPad. When installed, you can open an export directly from your files ("Open with") or share the ZIP to the app on Android.
+- **Phone, tablet and laptop.**
+  - Phones get a tab bar at the bottom and charts that fit the narrow screen.
+  - Laptops get the navigation at the top.
+  - The site follows your light/dark setting and your "reduce motion" setting.
+- **Keep or forget.** By default nothing is stored; close the tab and it's gone. With *Keep this report on this device*, the computed statistics (never your export) are saved in your browser so you can open them again later.
+
+The app is published with GitHub Pages (see [Deployment](#deployment)). You can also run it locally; see [Development](#development).
+
+## The terminal app
 
 1. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) and clone this repository.
-2. Request your data from Spotify. Either the "Account data" or the "Extended streaming history" works; both are supported.
-3. Unpack the archive you got from Spotify.
-4. Run one of the commands below. `--data` takes the unpacked folder (or a single JSON file).
+2. Run it with your export. `--data` takes the ZIP, the unpacked folder or a single JSON file:
 
 ```bash
-uv run spotify-wrapped tui --data ~/Downloads/my_spotify_data
+cd tui
 ```
 
 ```bash
-uv run spotify-wrapped web --data ~/Downloads/my_spotify_data --open
+uv run spotify-wrapped tui --data ~/Downloads/my_spotify_data.zip
 ```
 
-Want to look around first? Replace `--data …` with `--demo` to use a generated, fictional history.
+Replace `--data …` with `--demo` to use a generated, fictional history.
 
 | Command | What it does |
 | --- | --- |
 | `spotify-wrapped tui` | Interactive terminal UI. Keys: `1`–`6` switch tabs (replaying their animations), `[` / `]` switch the year, `t` toggles light/dark, `q` quits. |
 | `spotify-wrapped tui --serve` | The same terminal UI, served in your browser (via textual-serve) on port 8000. |
-| `spotify-wrapped web` | Writes `spotify_wrapped.html`: one self-contained file that works offline and can be shared. `-o` sets the file or folder. |
 | `spotify-wrapped json` | Prints (or with `-o` writes) the raw statistics as JSON. |
 
-Both interfaces are animated: charts grow in, numbers count up and every section has its own color. To turn the motion off, set `TEXTUAL_ANIMATIONS=none` for the terminal UI; the web page follows your system's "reduce motion" setting.
+Options:
 
-Options for all commands: `--year 2024` opens a specific year, `--top 20` changes the length of the rankings, and `--timezone Europe/Berlin` sets the timezone used for hours and days (by default, the timezone of your computer).
+| Option | Effect |
+| --- | --- |
+| `--year 2024` | Opens a specific year. |
+| `--top 20` | Changes the length of the rankings. |
+| `--timezone Europe/Berlin` | Sets the timezone used for hours and days. The default is your computer's timezone. |
 
-### Genres, mood and the holy trinity
+Charts grow in and numbers count up. To turn the motion off, set `TEXTUAL_ANIMATIONS=none`.
 
-Spotify's export contains no genres, so the Taste statistics need them from somewhere else:
+## Genres, mood and the holy trinity
 
-```bash
-uv run spotify-wrapped web --data ~/Downloads/my_spotify_data --genres --open
-```
+Spotify's export contains no genres, so the Taste statistics need them from somewhere else. Both apps can look up the genres of your most played artists on [MusicBrainz](https://musicbrainz.org), a free music encyclopedia.
 
-`--genres` looks up the genres of your 250 most played artists (change with `--genre-artists N`) on [MusicBrainz](https://musicbrainz.org). Only artist names are sent. MusicBrainz allows one request per second, so the first run takes a few minutes; results are cached in `~/.cache/spotify-wrapped/`, so later runs are instant. You can also provide the genres yourself: `--genres my_genres.json` with `{"Artist": "Hip-Hop & Rap", "Other artist": ["dream pop", "sad"]}` (a genre name or a list of tags).
+- **Opt-in only:**
+  - In the web app, turn on **Look up genres**.
+  - In the terminal, add `--genres` (`--genre-artists N` sets how many artists, 250 by default).
+- **Only artist names are sent.**
+- **Rate limited and cached.** MusicBrainz allows one request per second, so the first lookup takes a few minutes. Results are cached in your browser or in `~/.cache/spotify-wrapped/`, so later runs are instant. In the web app you can skip the rest of a running lookup.
+- **Bring your own genres (terminal app):** `--genres my_genres.json` with `{"Artist": "Hip-Hop & Rap", "Other artist": ["dream pop", "sad"]}`. Each artist gets a genre name or a list of tags.
 
-The tags are folded into 13 genres (see `src/spotify_wrapped/genres.py`). Each genre has a typical *happiness* (valence) and a profile for the trinity of [atzigfotzigmausig.de](https://atzigfotzigmausig.de/):
+The tags are folded into 13 genres (see `core/src/spotify_wrapped_core/genres.py`). Each genre has a typical *happiness* (valence) and a profile for the trinity of [atzigfotzigmausig.de](https://atzigfotzigmausig.de/):
 
 - **atzig**: rowdy party energy (Techno, Schlager, Metal …), plus a bonus for listening on Friday and Saturday nights
 - **fotzig**: sassy, self-confident attitude (Rap, R&B, Reggaeton, diva pop …), plus a bonus for impatiently skipping songs
@@ -67,30 +98,35 @@ The tags are folded into 13 genres (see `src/spotify_wrapped/genres.py`). Each g
 
 These are estimates per artist genre, not per song.
 
-The old interface `python main.py -d DATA -s OUT_FOLDER` still works and creates the web report.
-
 ## How it is built
 
+One Python core holds all the business logic. The terminal app runs it natively. The web app runs the very same code in the browser with [Pyodide](https://pyodide.org) (CPython and pandas compiled to WebAssembly) inside a Web Worker.
+
 ```
-src/spotify_wrapped/
-├── loader.py        reads both Spotify export formats into one table
-├── enrich.py        optional genre lookup per artist (MusicBrainz or a JSON file)
-├── genres.py        genre taxonomy with mood and atzig/fotzig/mausig profiles
-├── statistics.py    ALL processing: builds a Report (plain dataclasses, JSON serializable)
-├── tui/             Textual app that renders a Report
-├── web.py           puts a Report (as JSON) into the prebuilt web page
-├── web_template/    the built web UI (generated by `npm run build`)
-└── cli.py           the `spotify-wrapped` command
-web/                 React web UI: Meta Astryx components + TanStack Charts
+core/                       spotify-wrapped-core: the shared business logic (Python, pandas)
+├── src/spotify_wrapped_core/
+│   ├── loader.py           reads both Spotify export formats (JSON files or the ZIP)
+│   ├── statistics.py       ALL processing: builds a Report (plain dataclasses, JSON serializable)
+│   ├── genres.py           genre taxonomy with mood and atzig/fotzig/mausig profiles
+│   ├── enrich.py           genre lookup per artist (MusicBrainz or a JSON file)
+│   ├── sample.py           the fictional demo history
+│   └── browser.py          the small JSON-in/JSON-out API the web app calls
+└── tests/
+tui/                        my-spotify-wrapped: the terminal app (Textual) + `spotify-wrapped` CLI
+web/                        the web app: React, Meta Astryx, TanStack Router + Charts, PWA
+├── scripts/prepare-python.mjs   builds the core wheel, self-hosts Pyodide + pandas in public/
+└── src/
+    ├── engine/             Web Worker running Pyodide + the core, and its typed client
+    ├── pages/              start, progress and report pages (routes in router.tsx)
+    ├── report/             the report sections
+    └── sw.ts               service worker (offline, share target)
 ```
 
-Both user interfaces only display what `statistics.py` computed, so they always show the same numbers. `web/src/types.ts` mirrors the Python dataclasses.
+Both apps only display what `statistics.py` computed, so they always show the same numbers. CI checks this: it runs the core in Pyodide and compares the report with native Python. `web/src/types.ts` mirrors the Python dataclasses.
 
 ### Development
 
-```bash
-uv sync
-```
+Python (from `core/` and from `tui/`):
 
 ```bash
 uv run pytest
@@ -100,13 +136,21 @@ uv run pytest
 uv run mypy
 ```
 
-The web UI needs Node.js 22+ only if you want to change it. The built page is committed, so the commands above work without Node.
+Web app (needs Node.js 22+ and uv):
 
 ```bash
-cd web && npm install && npm run demo-data && npm run dev
+cd web && npm install
 ```
 
-`npm run build` type-checks the app and writes the single-file page to `src/spotify_wrapped/web_template/index.html`.
+```bash
+npm run dev
+```
+
+`npm run dev` and `npm run build` first run `prepare-python`. It builds the core as a wheel and copies the Pyodide runtime with pandas into `web/public/`, downloading the packages once. Then `npm run test:python` runs the core in Pyodide (Node) and checks that it matches native Python.
+
+### Deployment
+
+`.github/workflows/pages.yml` builds the web app and publishes it to GitHub Pages on every push to `main`. Enable it once under *Settings → Pages → Source: GitHub Actions*. The site is fully static, so any static host works: run `BASE_PATH=/your/path/ npm run build` and upload `web/dist`.
 
 ## Upcoming
-- [ ] Executable for every major operating system
+- [ ] Executable of the terminal app for every major operating system

@@ -143,8 +143,24 @@ const HEAT_COLORS = HEAT_LEVELS.map((_, i) =>
 )
 export const heatLegend = HEAT_LEVELS.map((label, i) => ({ label, color: HEAT_COLORS[i] }))
 
+/** Height of a heatmap in its compact (phone) layout: 24 hour rows, 7 day columns. */
+export const HEATMAP_COMPACT_HEIGHT = 24 * 17 + 28
+
+/**
+ * Scales of a weekday × hour heatmap. Wide: hours across, days down. Compact
+ * (phones): days across and hours down, so the cells stay large enough to tap.
+ */
+export function heatmapScales(hours: string[], compact: boolean) {
+  const hourScale = {
+    scale: () => scaleBand<string>().domain(hours).padding(0),
+    axis: { ticks: { format: (h: string) => (Number(h) % 3 === 0 ? (compact ? `${h}:00` : h) : '') } },
+  }
+  const dayScale = { scale: () => scaleBand<string>().domain(WEEKDAYS_SHORT).padding(0) }
+  return compact ? { x: dayScale, y: hourScale } : { x: hourScale, y: dayScale }
+}
+
 /** Weekday × hour heatmap. */
-export function ListeningHeatmap({ cells }: { cells: HeatCell[] }) {
+export function ListeningHeatmap({ cells, compact = false }: { cells: HeatCell[]; compact?: boolean }) {
   const definition = useMemo(() => {
     const max = Math.max(1, ...cells.map((c) => c.streams))
     const data = cells.map((c) => ({
@@ -156,21 +172,14 @@ export function ListeningHeatmap({ cells }: { cells: HeatCell[] }) {
     return defineChart({
       marks: [
         cell(data, {
-          x: 'hourLabel',
-          y: 'day',
+          ...(compact ? { x: 'day', y: 'hourLabel' } : { x: 'hourLabel', y: 'day' }),
           color: 'level',
           key: (d) => `${d.weekday}-${d.hour}`,
           inset: 1,
           radius: 3,
         }),
       ],
-      scales: {
-        x: {
-          scale: () => scaleBand<string>().domain(data.slice(0, 24).map((d) => d.hourLabel)).padding(0),
-          axis: { ticks: { format: (h: string) => (Number(h) % 3 === 0 ? h : '') } },
-        },
-        y: { scale: () => scaleBand<string>().domain(WEEKDAYS_SHORT).padding(0) },
-      },
+      scales: heatmapScales(data.slice(0, 24).map((d) => d.hourLabel), compact),
       color: { scale: () => scaleOrdinal<string, string>().domain(HEAT_LEVELS).range(HEAT_COLORS) },
       tooltip: {
         use: tooltip,
@@ -182,6 +191,6 @@ export function ListeningHeatmap({ cells }: { cells: HeatCell[] }) {
         },
       },
     })
-  }, [cells])
-  return <Chart definition={definition} height={250} ariaLabel="Streams by weekday and hour" className="chart" />
+  }, [cells, compact])
+  return <Chart key={String(compact)} definition={definition} height={compact ? HEATMAP_COMPACT_HEIGHT : 250} ariaLabel="Streams by weekday and hour" className="chart" />
 }

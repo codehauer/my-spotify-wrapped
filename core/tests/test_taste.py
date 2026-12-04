@@ -2,12 +2,11 @@ import json
 
 import pytest
 
-from spotify_wrapped.cli import main
-from spotify_wrapped.enrich import MusicBrainzLookup, add_genres, apply_genres, genres_from_file, musicbrainz_tags
-from spotify_wrapped.genres import ArtistGenre, classify_tag, profile_from_tags
-from spotify_wrapped.loader import load_streams
-from spotify_wrapped.sample import demo_streams
-from spotify_wrapped.statistics import build_report
+from spotify_wrapped_core.enrich import MusicBrainzLookup, add_genres, apply_genres, genres_from_file, musicbrainz_tags
+from spotify_wrapped_core.genres import ArtistGenre, classify_tag, profile_from_tags
+from spotify_wrapped_core.loader import load_streams
+from spotify_wrapped_core.sample import demo_streams
+from spotify_wrapped_core.statistics import build_report
 
 MIN = 60_000
 
@@ -144,10 +143,3 @@ def test_demo_report_has_taste():
 def test_apply_genres_keeps_unknown_artists():
     frame = apply_genres(demo_streams(with_genres=False), {})
     assert frame["genre"].isna().all()
-
-
-def test_cli_with_genre_file(party_export, capsys):
-    assert main(["json", "--data", str(party_export / "StreamingHistory0.json"), "--timezone", "UTC",
-                 "--genres", str(party_export / "genres.json")]) == 0
-    data = json.loads(capsys.readouterr().out)
-    assert data["views"]["all"]["taste"]["trinity"]["dominant"] == "atzig"
